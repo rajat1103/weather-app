@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Weather App</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.5s ease-in-out;
+            background-color: #f3f4f6;
+        }
+
+        .theme-sunny {
+            background: linear-gradient(135deg, #87CEEB, #f0e68c);
+        }
+
+        .theme-cloudy {
+            background: linear-gradient(135deg, #B0C4DE, #D3D3D3);
+        }
+
+        .theme-rainy {
+            background: linear-gradient(135deg, #4682B4, #A9A9A9);
+        }
+
+        .theme-snowy {
+            background: linear-gradient(135deg, #B0E0E6, #ffffff);
+        }
+
+        .theme-stormy {
+            background: linear-gradient(135deg, #5A5A5A, #2F4F4F);
+        }
+
+        .theme-foggy {
+            background: linear-gradient(135deg, #A9A9A9, #C0C0C0);
+        }
+
+        .theme-default {
+             background: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 theme-default">
+
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 sm:p-8 space-y-6">
+
+        <!-- Header -->
+        <h1 class="text-3xl font-bold text-center text-gray-800">
+            Weather Forecast
+        </h1>
+
+        <!-- Search Input -->
+        <div class="flex items-center space-x-2">
+            <input type="text" id="city-input" placeholder="Enter a city" class="flex-grow p-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            <button id="search-button" class="bg-indigo-600 text-white p-3 rounded-xl hover:bg-indigo-700 transition-colors shadow-md">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Weather Display Section -->
+        <div id="weather-display" class="hidden text-center space-y-4">
+            
+            <!-- City and Date -->
+            <div class="text-gray-600">
+                <h2 id="city-name" class="text-2xl font-semibold text-gray-800"></h2>
+                <p id="date" class="text-sm"></p>
+            </div>
+
+            <!-- Main Weather Info -->
+            <div class="flex flex-col items-center">
+                <img id="weather-icon" src="" alt="Weather icon" class="w-24 h-24">
+                <p id="temperature" class="text-5xl font-extrabold text-indigo-600"></p>
+                <p id="description" class="text-xl text-gray-700 capitalize mt-1"></p>
+            </div>
+
+            <!-- Details Section -->
+            <div class="grid grid-cols-2 gap-4 text-gray-600 text-sm font-medium">
+                <div class="bg-gray-100 p-4 rounded-xl flex items-center justify-between">
+                    <span>Humidity</span>
+                    <span id="humidity" class="text-gray-800 font-bold"></span>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-xl flex items-center justify-between">
+                    <span>Wind Speed</span>
+                    <span id="wind-speed" class="text-gray-800 font-bold"></span>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-xl flex items-center justify-between">
+                    <span>Min Temp</span>
+                    <span id="min-temp" class="text-gray-800 font-bold"></span>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-xl flex items-center justify-between">
+                    <span>Max Temp</span>
+                    <span id="max-temp" class="text-gray-800 font-bold"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="error-message" class="hidden text-red-500 text-center font-semibold p-4 rounded-xl bg-red-100">
+            City not found. Please try again.
+        </div>
+
+    </div>
+
+    <script>
+        const apiKey = "73ad5e5125b84d7297375729252009"; // Your API key
+        const weatherApiUrl = "https://api.weatherapi.com/v1/forecast.json";
+
+        const cityInput = document.getElementById('city-input');
+        const searchButton = document.getElementById('search-button');
+        const weatherDisplay = document.getElementById('weather-display');
+        const errorMessage = document.getElementById('error-message');
+
+        const cityNameEl = document.getElementById('city-name');
+        const dateEl = document.getElementById('date');
+        const weatherIconEl = document.getElementById('weather-icon');
+        const temperatureEl = document.getElementById('temperature');
+        const descriptionEl = document.getElementById('description');
+        const humidityEl = document.getElementById('humidity');
+        const windSpeedEl = document.getElementById('wind-speed');
+        const minTempEl = document.getElementById('min-temp');
+        const maxTempEl = document.getElementById('max-temp');
+
+        const weatherThemes = {
+            sunny: 'theme-sunny',
+            cloudy: 'theme-cloudy',
+            rainy: 'theme-rainy',
+            snowy: 'theme-snowy',
+            stormy: 'theme-stormy',
+            foggy: 'theme-foggy',
+            default: 'theme-default'
+        };
+
+        const themeMap = {
+            // Sunny / Clear
+            1000: 'sunny',
+            // Cloudy
+            1003: 'cloudy', 1006: 'cloudy', 1009: 'cloudy',
+            // Fog / Mist
+            1030: 'foggy', 1135: 'foggy', 1147: 'foggy',
+            // Rainy
+            1063: 'rainy', 1087: 'rainy', 1150: 'rainy', 1153: 'rainy', 1180: 'rainy', 1183: 'rainy', 1186: 'rainy', 1189: 'rainy', 1192: 'rainy', 1195: 'rainy', 1240: 'rainy', 1243: 'rainy', 1273: 'rainy', 1246: 'rainy',
+            // Snowy
+            1066: 'snowy', 1069: 'snowy', 1072: 'snowy', 1114: 'snowy', 1117: 'snowy', 1168: 'snowy', 1171: 'snowy', 1210: 'snowy', 1213: 'snowy', 1216: 'snowy', 1219: 'snowy', 1222: 'snowy', 1225: 'snowy', 1255: 'snowy', 1258: 'snowy', 1279: 'snowy', 1282: 'snowy',
+            // Stormy
+            1276: 'stormy'
+        };
+
+        searchButton.addEventListener('click', () => {
+            const city = cityInput.value.trim();
+            if (city) {
+                fetchWeatherData(city);
+            }
+        });
+
+        // Optional: Allow search on "Enter" key press
+        cityInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                searchButton.click();
+            }
+        });
+
+        async function fetchWeatherData(city) {
+            weatherDisplay.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+
+            try {
+                // Fetch data using the new API with the correct parameters
+                const response = await fetch(`${weatherApiUrl}?q=${city}&key=${apiKey}&days=1`);
+                
+                if (!response.ok) {
+                    if (response.status === 400) { // WeatherAPI.com returns 400 for city not found
+                        errorMessage.classList.remove('hidden');
+                        return;
+                    }
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                console.log(data); // Log the response to see all available data
+                updateUI(data);
+
+            } catch (error) {
+                console.error('Failed to fetch weather data:', error);
+                errorMessage.classList.remove('hidden');
+            }
+        }
+
+        function updateUI(data) {
+            const date = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+
+            // Update UI elements based on the new API's data structure
+            cityNameEl.textContent = data.location.name;
+            dateEl.textContent = date.toLocaleDateString(undefined, options);
+
+            // Fix for the weather icon URL: prepend "https:"
+            const iconUrl = data.current.condition.icon;
+            weatherIconEl.src = `https:${iconUrl}`;
+            
+            temperatureEl.textContent = `${Math.round(data.current.temp_c)}°C`;
+            descriptionEl.textContent = data.current.condition.text;
+            humidityEl.textContent = `${data.current.humidity}%`;
+            windSpeedEl.textContent = `${data.current.wind_kph} kph`;
+            
+            // Get min and max temperatures from the forecast data
+            const forecastDay = data.forecast.forecastday[0].day;
+            minTempEl.textContent = `${Math.round(forecastDay.mintemp_c)}°C`;
+            maxTempEl.textContent = `${Math.round(forecastDay.maxtemp_c)}°C`;
+
+            // Set the theme based on the weather condition code
+            const conditionCode = data.current.condition.code;
+            const theme = themeMap[conditionCode] || 'default';
+            document.body.className = `flex items-center justify-center min-h-screen p-4 ${weatherThemes[theme]}`;
+
+            weatherDisplay.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
